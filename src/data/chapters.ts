@@ -1,12 +1,18 @@
 import type { ChapterMeta, EndingInfo, Season, StatKey, Stats } from '../types/game';
+import babyDreamImg from '../assets/images/baby_dream_hero_1798201555207.jpg';
+import childhoodImg from '../assets/images/chapter_childhood_1798201555527.jpg';
+import youthImg from '../assets/images/chapter_youth_1798201556494.jpg';
+import adultImg from '../assets/images/chapter_adult_1798201557435.jpg';
+import goldenImg from '../assets/images/chapter_golden_1798201559401.jpg';
+import twilightImg from '../assets/images/chapter_twilight_1798201558170.jpg';
 
 export const IMAGES = {
-  babyDream: '/src/assets/images/baby_dream_hero_1798201555207.jpg',
-  childhood: '/src/assets/images/chapter_childhood_1798201555527.jpg',
-  youth: '/src/assets/images/chapter_youth_1798201556494.jpg',
-  adult: '/src/assets/images/chapter_adult_1798201557435.jpg',
-  golden: '/src/assets/images/chapter_golden_1798201559401.jpg',
-  twilight: '/src/assets/images/chapter_twilight_1798201558170.jpg',
+  babyDream: babyDreamImg,
+  childhood: childhoodImg,
+  youth: youthImg,
+  adult: adultImg,
+  golden: goldenImg,
+  twilight: twilightImg,
 } as const;
 
 export const SEASONS: Season[] = ['Spring', 'Summer', 'Autumn', 'Winter'];
