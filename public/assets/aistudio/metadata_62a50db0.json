@@ -1,0 +1,6 @@
+{
+  "name": "4life (Forelife)",
+  "description": "A hand-crafted cartoon life adventure starting from a sleeping 2-month-old baby's dream: survive 8 chapters, 80 years, and 320 seasonal choices before watching a movie of your entire life and waking back up.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

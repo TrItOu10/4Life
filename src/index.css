@@ -1,0 +1,205 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --ink: #241e1a;
+  --ink-soft: #594f47;
+  --paper: #fffdf8;
+  --paper-warm: #f6efe2;
+  --shadow-ink: #241e1a;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    font-family: var(--font-sans);
+    color: var(--ink);
+    background-color: #162038;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hand-inked storybook card depth */
+.ink-card {
+  background-color: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 0 8px 0 rgba(36, 30, 26, 0.92), 0 18px 36px rgba(20, 16, 12, 0.22);
+}
+
+.ink-panel {
+  background-color: rgba(255, 253, 248, 0.94);
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 4px 0 rgba(36, 30, 26, 0.85);
+}
+
+.ink-btn {
+  border: 2px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 140ms ease;
+}
+
+.ink-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--ink);
+}
+
+.ink-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.ink-btn-light {
+  border: 1.5px solid rgba(255, 247, 230, 0.65);
+  box-shadow: 0 4px 0 rgba(10, 15, 28, 0.65);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 140ms ease;
+}
+
+.ink-btn-light:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 rgba(10, 15, 28, 0.72);
+}
+
+.ink-btn-light:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(10, 15, 28, 0.65);
+}
+
+/* Subtle painted paper grain overlay */
+.paper-grain {
+  background-image: radial-gradient(rgba(36, 30, 26, 0.045) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97) rotate(-1deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes deltaFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.04);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.95);
+  }
+}
+
+@keyframes kenBurns {
+  0% {
+    transform: scale(1.06) translate(0%, 0%);
+  }
+  50% {
+    transform: scale(1.12) translate(-1.2%, -0.8%);
+  }
+  100% {
+    transform: scale(1.06) translate(0%, 0%);
+  }
+}
+
+@keyframes filmFlicker {
+  0%,
+  100% {
+    opacity: 0.05;
+  }
+  50% {
+    opacity: 0.09;
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-card-enter {
+  animation: cardEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-delta-float {
+  animation: deltaFloat 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-ken-burns {
+  animation: kenBurns 22s ease-in-out infinite;
+}
+
+.animate-film-grain {
+  animation: filmFlicker 0.6s steps(2) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-fade-in-up,
+  .animate-card-enter,
+  .animate-delta-float,
+  .animate-ken-burns,
+  .animate-film-grain {
+    animation: none !important;
+  }
+  .ink-btn,
+  .ink-btn-light {
+    transition: none !important;
+  }
+}
