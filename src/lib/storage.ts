@@ -1,8 +1,9 @@
 import type { ActiveSave, PastLife } from '../types/game';
 
-const SAVE_KEY = '4life_active_dream_v1';
-const PAST_KEY = '4life_past_lives_v1';
-const MUTE_KEY = '4life_muted_v1';
+const SAVE_KEY = '4life_active_dream_v2';
+const PAST_KEY = '4life_past_lives_v2';
+const MUTE_KEY = '4life_muted_v2';
+const VOL_KEY = '4life_volume_v2';
 
 export function loadActiveSave(): ActiveSave | null {
   try {
@@ -11,9 +12,11 @@ export function loadActiveSave(): ActiveSave | null {
     const parsed = JSON.parse(raw) as ActiveSave;
     if (
       parsed &&
-      parsed.version === 1 &&
-      typeof parsed.stepIndex === 'number' &&
+      parsed.version === 2 &&
+      Array.isArray(parsed.deckIds) &&
+      parsed.profile &&
       parsed.stats &&
+      parsed.influence &&
       Array.isArray(parsed.history)
     ) {
       return parsed;
@@ -53,7 +56,7 @@ export function loadPastLives(): PastLife[] {
 
 export function appendPastLife(life: PastLife): PastLife[] {
   const existing = loadPastLives();
-  const updated = [life, ...existing].slice(0, 20);
+  const updated = [life, ...existing].slice(0, 25);
   try {
     window.localStorage.setItem(PAST_KEY, JSON.stringify(updated));
   } catch {
@@ -73,6 +76,24 @@ export function loadMuted(): boolean {
 export function saveMuted(muted: boolean): void {
   try {
     window.localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadVolume(): number {
+  try {
+    const raw = window.localStorage.getItem(VOL_KEY);
+    const num = raw !== null ? Number(raw) : 0.7;
+    return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0.7;
+  } catch {
+    return 0.7;
+  }
+}
+
+export function saveVolume(volume: number): void {
+  try {
+    window.localStorage.setItem(VOL_KEY, String(volume));
   } catch {
     // Ignore
   }

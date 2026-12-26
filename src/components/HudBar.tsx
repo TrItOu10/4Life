@@ -11,11 +11,10 @@ import { STAT_META } from '../data/chapters';
 import type { ChapterMeta, Season, StatDelta, StatKey, Stats } from '../types/game';
 
 interface HudBarProps {
-  chapter: ChapterMeta;
+  era: ChapterMeta;
   year: number;
   season: Season;
-  stepIndex: number;
-  totalChoices: number;
+  playerName: string;
   stats: Stats;
   previewDelta: StatDelta | null;
   lastDeltas: StatDelta | null;
@@ -29,18 +28,17 @@ const STAT_KEYS: StatKey[] = ['vitality', 'joy', 'bond', 'spark'];
 
 function StatIcon({ stat, color }: { stat: StatKey; color: string }) {
   const cls = 'h-3.5 w-3.5 shrink-0';
-  if (stat === 'vitality') return <Heart className={cls} style={{ color }} />;
-  if (stat === 'joy') return <Sun className={cls} style={{ color }} />;
-  if (stat === 'bond') return <Users className={cls} style={{ color }} />;
-  return <Sparkles className={cls} style={{ color }} />;
+  if (stat === 'vitality') return <Heart className={cls} style={{ color }} strokeWidth={1.8} />;
+  if (stat === 'joy') return <Sun className={cls} style={{ color }} strokeWidth={1.8} />;
+  if (stat === 'bond') return <Users className={cls} style={{ color }} strokeWidth={1.8} />;
+  return <Sparkles className={cls} style={{ color }} strokeWidth={1.8} />;
 }
 
 export function HudBar({
-  chapter,
+  era,
   year,
   season,
-  stepIndex,
-  totalChoices,
+  playerName,
   stats,
   previewDelta,
   lastDeltas,
@@ -49,61 +47,57 @@ export function HudBar({
   onToggleMute,
   onOpenJournal,
 }: HudBarProps) {
-  const progressPct = Math.min(100, Math.round((stepIndex / totalChoices) * 100));
-
   return (
-    <header className="relative z-30 mx-auto w-full max-w-[1160px] px-4 pt-4 md:px-8 md:pt-5">
-      <div className="ink-panel rounded-2xl px-4 py-3 md:px-6 md:py-3.5">
+    <header className="relative z-30 mx-auto w-full max-w-[1040px] px-4 pt-4 md:px-8 md:pt-6">
+      <div className="cinema-panel rounded-2xl px-4 py-3.5 md:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          {/* Chapter / Year / Season unboxed metadata */}
+          {/* Open-ended natural flow metadata — NO fixed chapter or decision counts */}
           <div className="flex min-w-0 items-center gap-3">
-            <span className="font-display text-lg font-bold tracking-tight text-[#241e1a] whitespace-nowrap shrink-0">
-              4life
+            <span className="font-display text-xl font-medium tracking-wide text-[#1e1b18] whitespace-nowrap shrink-0">
+              {playerName ? playerName : '4life'}
             </span>
-            <span className="text-[#8a7d71]" aria-hidden="true">
+            <span className="text-[#8a7f74]" aria-hidden="true">
               ·
             </span>
-            <div className="min-w-0 truncate text-xs font-medium text-[#594f47] sm:text-sm">
-              <span className="text-[#241e1a] font-semibold">
-                Ch. {chapter.number}: {chapter.title}
-              </span>
-              <span className="mx-1.5 text-[#8a7d71]" aria-hidden="true">
+            <div className="min-w-0 truncate text-xs font-medium text-[#564f48] sm:text-sm">
+              <span className="font-medium text-[#1e1b18]">{era.title}</span>
+              <span className="mx-1.5 text-[#8a7f74]" aria-hidden="true">
                 ·
               </span>
               <span className="font-mono-num">Year {year}</span>
-              <span className="mx-1.5 text-[#8a7d71]" aria-hidden="true">
+              <span className="mx-1.5 text-[#8a7f74]" aria-hidden="true">
                 ·
               </span>
               <span>{season}</span>
             </div>
           </div>
 
-          {/* Right action buttons */}
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden font-mono-num text-xs text-[#6e6258] sm:inline whitespace-nowrap mr-1">
-              {stepIndex} / {totalChoices}
-            </span>
             <button
               type="button"
               onClick={onOpenJournal}
-              className="flex h-9 items-center gap-1.5 rounded-lg border-[1.5px] border-[#241e1a] bg-[#f7efe0] px-3 text-xs font-semibold text-[#241e1a] hover:bg-[#efe2ca] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex h-9 items-center gap-1.5 rounded-full border border-[#1e1b18]/15 bg-[#faf7f2]/80 px-3.5 text-xs font-medium text-[#1e1b18] hover:border-[#1e1b18]/35 hover:bg-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <BookOpen className="h-3.5 w-3.5" />
+              <BookOpen className="h-3.5 w-3.5" strokeWidth={1.7} />
               <span>Journal</span>
             </button>
             <button
               type="button"
               onClick={onToggleMute}
-              aria-label={muted ? 'Unmute sound' : 'Mute sound'}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border-[1.5px] border-[#241e1a] bg-[#fffdf8] text-[#241e1a] hover:bg-[#f2e8d7] transition-colors shrink-0 cursor-pointer"
+              aria-label={muted ? 'Unmute background music' : 'Mute background music'}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#1e1b18]/15 bg-[#faf7f2]/80 text-[#1e1b18] hover:border-[#1e1b18]/35 hover:bg-white transition-colors shrink-0 cursor-pointer"
             >
-              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              {muted ? (
+                <VolumeX className="h-3.5 w-3.5" strokeWidth={1.7} />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5" strokeWidth={1.7} />
+              )}
             </button>
           </div>
         </div>
 
-        {/* Four Vital Life Meters */}
-        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4 md:gap-x-6">
+        {/* Four serene thin vital rhythm bars */}
+        <div className="mt-3.5 grid grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-4 md:gap-x-7">
           {STAT_KEYS.map((key) => {
             const meta = STAT_META[key];
             const val = stats[key];
@@ -114,50 +108,46 @@ export function HudBar({
             return (
               <div key={key} className="relative">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-semibold text-[#241e1a]">
+                  <span className="flex items-center gap-1.5 font-medium text-[#2b2622]">
                     <StatIcon stat={key} color={meta.color} />
                     <span>{meta.label}</span>
                     {preview !== 0 && (
                       <span
-                        className={`ml-0.5 inline-block h-2 w-2 rounded-full ${
-                          preview > 0 ? 'ring-2 ring-[#241e1a]' : 'opacity-70'
-                        }`}
+                        className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full transition-opacity"
                         style={{
-                          backgroundColor: preview > 0 ? meta.color : '#8c8076',
+                          backgroundColor: preview > 0 ? meta.color : '#8b8075',
                         }}
                         aria-hidden="true"
                       />
                     )}
                   </span>
-                  <span className="flex items-center gap-1 font-mono-num text-[11px] font-semibold">
+                  <span className="flex items-center gap-1.5 font-mono-num text-[11px]">
                     {isLow && (
-                      <span className="text-[#b91c1c]" aria-label="Low warning">
+                      <span className="font-medium text-[#a93232]" aria-label="Low">
                         Low
                       </span>
                     )}
-                    <span className={isLow ? 'text-[#b91c1c]' : 'text-[#594f47]'}>
+                    <span className={isLow ? 'text-[#a93232] font-medium' : 'text-[#5f564d]'}>
                       {val}
                     </span>
                   </span>
                 </div>
 
-                {/* Progress bar */}
-                <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full border-[1.5px] border-[#241e1a] bg-[#f1e9db]">
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#1e1b18]/10">
                   <div
-                    className="h-full rounded-full transition-transform duration-200 ease-out origin-left"
+                    className="h-full origin-left rounded-full transition-transform duration-300 ease-out"
                     style={{
-                      backgroundColor: isLow ? '#b91c1c' : meta.color,
+                      backgroundColor: isLow ? '#a93232' : meta.color,
                       transform: `scaleX(${Math.max(0, Math.min(1, val / 100))})`,
                     }}
                   />
                 </div>
 
-                {/* Floating delta feedback */}
                 {last !== undefined && last !== 0 && (
                   <span
                     key={`${deltaKey}-${key}`}
-                    className="animate-delta-float pointer-events-none absolute -top-2 right-0 font-mono-num text-xs font-bold"
-                    style={{ color: last > 0 ? '#15803d' : '#b91c1c' }}
+                    className="animate-delta-float pointer-events-none absolute -top-2 right-0 font-mono-num text-[11px] font-semibold"
+                    style={{ color: last > 0 ? '#2b6d4a' : '#a93232' }}
                   >
                     {last > 0 ? `+${last}` : last}
                   </span>
@@ -165,14 +155,6 @@ export function HudBar({
               </div>
             );
           })}
-        </div>
-
-        {/* Thin 80-year timeline ribbon */}
-        <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-[#e6dccb]">
-          <div
-            className="h-full bg-[#241e1a] transition-transform duration-300 ease-out origin-left"
-            style={{ transform: `scaleX(${progressPct / 100})` }}
-          />
         </div>
       </div>
     </header>

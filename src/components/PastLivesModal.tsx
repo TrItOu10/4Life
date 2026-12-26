@@ -1,4 +1,6 @@
 import { X } from 'lucide-react';
+import { TRAIT_META } from '../data/chapters';
+import { GENDER_PRONOUNS } from '../lib/personalize';
 import type { PastLife } from '../types/game';
 
 interface PastLivesModalProps {
@@ -9,33 +11,33 @@ interface PastLivesModalProps {
 export function PastLivesModal({ pastLives, onClose }: PastLivesModalProps) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#101625]/70 px-4 py-8 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090d16]/75 px-4 py-8 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="ink-card flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl animate-fade-in-up"
+        className="cinema-card flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl animate-fade-in-up"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#241e1a]/15 px-6 py-5">
+        <div className="flex items-center justify-between border-b border-[#1e1b18]/10 px-6 py-5">
           <div>
-            <h2 className="font-display text-2xl font-bold text-[#241e1a]">
+            <h2 className="font-display text-3xl font-medium text-[#1e1b18]">
               Past Dreams
             </h2>
-            <p className="text-xs text-[#6e6258]">
-              Every life saved inside this crib
+            <p className="text-xs text-[#6d6257]">
+              Lives remembered inside this nursery
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close past dreams"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border-[1.5px] border-[#241e1a] bg-[#f7efe0] hover:bg-[#efe2ca] cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#1e1b18]/15 bg-white/80 hover:bg-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 divide-y divide-[#241e1a]/10">
+        <div className="flex-1 overflow-y-auto px-6 py-4 divide-y divide-[#1e1b18]/8">
           {pastLives.length === 0 ? (
             <p className="py-10 text-center text-sm text-[#706358]">
               No completed dreams yet.
@@ -44,17 +46,19 @@ export function PastLivesModal({ pastLives, onClose }: PastLivesModalProps) {
             pastLives.map((life) => (
               <div key={life.id} className="py-4">
                 <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="font-display text-lg font-bold text-[#241e1a]">
+                  <h3 className="font-display text-xl font-medium text-[#1e1b18]">
                     {life.lifeTitle}
                   </h3>
-                  <span className="font-mono-num text-xs font-medium text-[#6e6258] shrink-0">
-                    {life.yearsLived} yrs · {life.seasonsLived}/320
+                  <span className="font-mono-num text-xs text-[#6e6258] shrink-0">
+                    {life.yearsLived} yrs
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-[#594f47]">
-                  {life.completed ? 'Reached Year 80 sunrise' : 'Woke before dawn'}
+                  {GENDER_PRONOUNS[life.profile?.gender ?? 'neutral'].label}
                   {' · '}
-                  {life.chaptersCompleted} chapters
+                  {TRAIT_META[life.dominantTrait ?? 'wonder'].label}
+                  {' · '}
+                  {life.seasonsLived} decisions
                   {' · '}
                   {life.keepsakesCount} keepsakes
                 </p>

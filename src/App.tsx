@@ -16,19 +16,28 @@ import { TitleScreen } from './components/TitleScreen';
 import { WakeUpScreen } from './components/WakeUpScreen';
 import {
   CHAPTERS,
+  INITIAL_INFLUENCE,
   INITIAL_STATS,
   SEASON_META,
   computeEnding,
-  getChapterForYear,
+  getDominantTrait,
+  getEraForYear,
 } from './data/chapters';
-import { TOTAL_CHOICES, getCardAt } from './data/storyDeck';
+import {
+  buildRandomizedDeckIds,
+  generateRunSeed,
+  inferTraits,
+  resolveDeckCard,
+} from './data/storyEngine';
 import { soundEngine } from './lib/audio';
+import { personalizeText } from './lib/personalize';
 import {
   appendPastLife,
   clearActiveSave,
   loadActiveSave,
   loadMuted,
   loadPastLives,
+  loadVolume,
   saveActiveDream,
   saveMuted,
 } from './lib/storage';
@@ -38,22 +47,52 @@ import type {
   EndingInfo,
   GameScreen,
   HistoryEntry,
+  InfluenceProfile,
   PastLife,
+  PlayerProfile,
   StatDelta,
   StatKey,
   Stats,
+  TraitKey,
 } from './types/game';
 
 const STAT_KEYS: StatKey[] = ['vitality', 'joy', 'bond', 'spark'];
+const TRAIT_KEYS: TraitKey[] = [
+  'courage',
+  'connection',
+  'craft',
+  'wonder',
+  'generosity',
+  'resilience',
+];
 
-function clampStat(v: number): number {
+function clamp(v: number): number {
   return Math.max(0, Math.min(100, Math.round(v)));
+}
+
+function cloneInfluence(inf: InfluenceProfile): InfluenceProfile {
+  return {
+    statPush: { ...inf.statPush },
+    traitScores: { ...inf.traitScores },
+    totalMagnitude: inf.totalMagnitude,
+  };
 }
 
 export default function App() {
   const [screen, setScreen] = useState<GameScreen>('TITLE');
+  const [seed, setSeed] = useState<number>(() => generateRunSeed());
+  const [profile, setProfile] = useState<PlayerProfile>({
+    gender: 'female',
+    name: '',
+  });
+  const [deckIds, setDeckIds] = useState<string[]>(() =>
+    buildRandomizedDeckIds(generateRunSeed())
+  );
   const [stepIndex, setStepIndex] = useState(0);
   const [stats, setStats] = useState<Stats>({ ...INITIAL_STATS });
+  const [influence, setInfluence] = useState<InfluenceProfile>(() =>
+    cloneInfluence(INITIAL_INFLUENCE)
+  );
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [keepsakes, setKeepsakes] = useState<string[]>([]);
   const [previewDelta, setPreviewDelta] = useState<StatDelta | null>(null);
@@ -66,9 +105,9 @@ export default function App() {
     season: string;
   } | null>(null);
 
-  const [chapterBreak, setChapterBreak] = useState<{
-    completedNum: number;
-    nextNum: number;
+  const [eraBreak, setEraBreak] = useState<{
+    completedEra: number;
+    nextEra: number;
     boosted: StatKey[];
   } | null>(null);
 
@@ -84,64 +123,114 @@ export default function App() {
   const [pastLives, setPastLives] = useState<PastLife[]>([]);
   const [muted, setMuted] = useState(false);
 
-  // Hydrate persisted state cleanly on mount
+  // Hydrate persisted saves and audio settings
   useEffect(() => {
     setSavedGame(loadActiveSave());
     setPastLives(loadPastLives());
     const m = loadMuted();
+    const vol = loadVolume();
     setMuted(m);
+    soundEngine.setVolume(vol);
     soundEngine.setMuted(m);
   }, []);
+
+  // Unlock background music gracefully on the very first interaction anywhere
+  useEffect(() => {
+    const startOnce = () => {
+      if (!muted) {
+        soundEngine.unlockAndStart(
+          screen === 'LIFE_MOVIE' ? 'movie' : 'nursery'
+        );
+      }
+      window.removeEventListener('pointerdown', startOnce);
+      window.removeEventListener('keydown', startOnce);
+    };
+    window.addEventListener('pointerdown', startOnce);
+    window.addEventListener('keydown', startOnce);
+    return () => {
+      window.removeEventListener('pointerdown', startOnce);
+      window.removeEventListener('keydown', startOnce);
+    };
+  }, [muted, screen]);
 
   const handleToggleMute = useCallback(() => {
     setMuted((prev) => {
       const next = !prev;
       soundEngine.setMuted(next);
       saveMuted(next);
+      if (!next) {
+        soundEngine.unlockAndStart(
+          screen === 'LIFE_MOVIE' ? 'movie' : 'nursery'
+        );
+      }
       return next;
     });
-  }, []);
+  }, [screen]);
 
-  const resetRunState = useCallback(() => {
+  const handleNewDream = useCallback(() => {
+    soundEngine.playStart();
+    clearActiveSave();
+    setSavedGame(null);
     setStepIndex(0);
     setStats({ ...INITIAL_STATS });
+    setInfluence(cloneInfluence(INITIAL_INFLUENCE));
     setHistory([]);
     setKeepsakes([]);
     setPreviewDelta(null);
     setLastDeltas(null);
     setLastOutcome(null);
-    setChapterBreak(null);
+    setEraBreak(null);
     setEnding(null);
     setMoviePreviewMode(null);
     setJournalOpen(false);
+    setScreen('PROLOGUE');
   }, []);
 
-  const handleNewDream = useCallback(() => {
-    soundEngine.unlock();
-    soundEngine.playStart();
-    clearActiveSave();
-    setSavedGame(null);
-    resetRunState();
-    setScreen('PROLOGUE');
-  }, [resetRunState]);
+  const handlePrologueComplete = useCallback((chosenProfile: PlayerProfile) => {
+    const newSeed = generateRunSeed();
+    const freshDeck = buildRandomizedDeckIds(newSeed, chosenProfile);
+    setProfile(chosenProfile);
+    setSeed(newSeed);
+    setDeckIds(freshDeck);
+    setStepIndex(0);
+    setStats({ ...INITIAL_STATS });
+    setInfluence(cloneInfluence(INITIAL_INFLUENCE));
+    setHistory([]);
+    setKeepsakes([]);
+    setLastOutcome(null);
+    setLastDeltas(null);
+    setEraBreak(null);
+    setEnding(null);
+    soundEngine.setMoodForSeason('Spring', 1);
+    soundEngine.unlockAndStart('spring');
+    setScreen('PLAYING');
+  }, []);
 
   const handleContinue = useCallback(() => {
-    soundEngine.unlock();
     const save = loadActiveSave();
-    if (!save) {
+    if (!save || !save.deckIds.length) {
       handleNewDream();
       return;
     }
-    setStepIndex(Math.min(save.stepIndex, TOTAL_CHOICES - 1));
+    setSeed(save.seed);
+    setProfile(save.profile);
+    setDeckIds(save.deckIds);
+    setStepIndex(Math.min(save.stepIndex, save.deckIds.length - 1));
     setStats({ ...save.stats });
+    setInfluence(cloneInfluence(save.influence));
     setHistory(save.history);
     setKeepsakes(save.keepsakes ?? []);
     setLastOutcome(null);
     setLastDeltas(null);
     setEnding(null);
-    setChapterBreak(null);
+    setEraBreak(null);
     setMoviePreviewMode(null);
     setJournalOpen(false);
+
+    const card = resolveDeckCard(save.deckIds, save.stepIndex);
+    if (card) {
+      soundEngine.setMoodForSeason(card.season, card.chapter);
+    }
     soundEngine.playStart();
     setScreen('PLAYING');
   }, [handleNewDream]);
@@ -149,6 +238,7 @@ export default function App() {
   const finishDream = useCallback(
     (
       finalStats: Stats,
+      finalInfluence: InfluenceProfile,
       finalHistory: HistoryEntry[],
       finalKeepsakes: string[],
       completed: boolean,
@@ -157,11 +247,10 @@ export default function App() {
       const yearsLived = finalHistory.length
         ? finalHistory[finalHistory.length - 1].year
         : 1;
-      const chaptersCompleted = finalHistory.length
-        ? Math.max(...finalHistory.map((h) => h.chapter))
-        : 1;
       const endingInfo = computeEnding(
         finalStats,
+        finalInfluence,
+        profile,
         yearsLived,
         completed,
         causeStat
@@ -171,34 +260,37 @@ export default function App() {
       clearActiveSave();
       setSavedGame(null);
 
-      const bestMoment =
-        finalHistory.find((h) => h.keepsake || h.milestone) ??
-        finalHistory[finalHistory.length - 1];
+      const bestMoment = [...finalHistory].sort(
+        (a, b) => b.impactMagnitude - a.impactMagnitude
+      )[0];
       const updatedPast = appendPastLife({
         id: `life-${Date.now()}`,
         finishedAt: Date.now(),
+        profile,
         yearsLived,
         seasonsLived: finalHistory.length,
-        chaptersCompleted,
         completed,
         lifeTitle: endingInfo.lifeTitle,
         reason: endingInfo.reason,
         finalStats,
+        dominantTrait: getDominantTrait(finalInfluence),
         keepsakesCount: finalKeepsakes.length,
-        highlightLine: bestMoment ? bestMoment.outcome : '',
+        highlightLine: bestMoment
+          ? personalizeText(bestMoment.outcome, profile)
+          : '',
       });
       setPastLives(updatedPast);
+      soundEngine.unlockAndStart('movie');
       setScreen('LIFE_MOVIE');
     },
-    []
+    [profile]
   );
 
   const handleChoose = useCallback(
     (side: 'left' | 'right', option: ChoiceOption) => {
-      const card = getCardAt(stepIndex);
+      const card = resolveDeckCard(deckIds, stepIndex);
       if (!card) return;
 
-      soundEngine.unlock();
       const totalDelta = STAT_KEYS.reduce(
         (sum, k) => sum + (option.delta[k] ?? 0),
         0
@@ -206,14 +298,37 @@ export default function App() {
       soundEngine.playChoice(side, totalDelta >= 0);
 
       const nextStats: Stats = { ...stats };
-      const applied: StatDelta = {};
+      const appliedStat: StatDelta = {};
+      const nextInfluence = cloneInfluence(influence);
+      let magnitude = 0;
+
       for (const k of STAT_KEYS) {
         const d = option.delta[k] ?? 0;
         if (d !== 0) {
-          applied[k] = d;
-          nextStats[k] = clampStat(stats[k] + d);
+          appliedStat[k] = d;
+          nextStats[k] = clamp(stats[k] + d);
+          nextInfluence.statPush[k] += Math.abs(d);
+          magnitude += Math.abs(d);
         }
       }
+
+      const appliedTraits = inferTraits(
+        option.label,
+        option.outcome,
+        option.delta,
+        option.traits
+      );
+      for (const tk of TRAIT_KEYS) {
+        const td = appliedTraits[tk] ?? 0;
+        if (td !== 0) {
+          // Gentle calibrated drift (0..100) so traits reflect genuine cumulative choices
+          nextInfluence.traitScores[tk] = clamp(
+            nextInfluence.traitScores[tk] + td * 0.48
+          );
+          magnitude += Math.abs(td) * 0.6;
+        }
+      }
+      nextInfluence.totalMagnitude += magnitude;
 
       const nextKeepsakes =
         option.keepsake && !keepsakes.includes(option.keepsake)
@@ -236,15 +351,19 @@ export default function App() {
         keepsake: option.keepsake,
         milestone: card.milestone,
         statsAfter: { ...nextStats },
+        statDelta: appliedStat,
+        traitDelta: appliedTraits,
+        impactMagnitude: magnitude,
       };
 
       const nextHistory = [...history, entry];
       const nextIndex = stepIndex + 1;
 
       setStats(nextStats);
+      setInfluence(nextInfluence);
       setHistory(nextHistory);
       setKeepsakes(nextKeepsakes);
-      setLastDeltas(applied);
+      setLastDeltas(appliedStat);
       setDeltaKey((k) => k + 1);
       setPreviewDelta(null);
       setLastOutcome({
@@ -254,42 +373,66 @@ export default function App() {
         season: card.season,
       });
 
-      // Check early wake-up (any vital meter hit 0)
+      // Check early gentle wake-up if any vital rhythm reaches 0
       const depletedStat = STAT_KEYS.find((k) => nextStats[k] <= 0);
       if (depletedStat) {
         setStepIndex(nextIndex);
-        finishDream(nextStats, nextHistory, nextKeepsakes, false, depletedStat);
+        finishDream(
+          nextStats,
+          nextInfluence,
+          nextHistory,
+          nextKeepsakes,
+          false,
+          depletedStat
+        );
         return;
       }
 
-      // Check victorious completion of all 80 years (320 choices)
-      if (nextIndex >= TOTAL_CHOICES) {
+      // Check natural end of this randomized life sequence
+      if (nextIndex >= deckIds.length) {
         setStepIndex(nextIndex);
-        finishDream(nextStats, nextHistory, nextKeepsakes, true);
+        finishDream(
+          nextStats,
+          nextInfluence,
+          nextHistory,
+          nextKeepsakes,
+          true
+        );
         return;
       }
 
-      // Check decade / chapter transition (every 40 seasons = 10 years)
-      if (nextIndex % 40 === 0) {
-        const completedNum = Math.floor(nextIndex / 40);
-        const nextNum = completedNum + 1;
+      const nextCard = resolveDeckCard(deckIds, nextIndex);
+      if (nextCard) {
+        soundEngine.setMoodForSeason(nextCard.season, nextCard.chapter);
+      }
+
+      // Gentle breathing reflection when crossing into a new life era
+      if (nextCard && nextCard.chapter > card.chapter) {
         const boosted: StatKey[] = [];
         const restedStats: Stats = { ...nextStats };
         for (const k of STAT_KEYS) {
           if (restedStats[k] < 45) {
-            restedStats[k] = clampStat(restedStats[k] + 10);
+            restedStats[k] = clamp(restedStats[k] + 10);
             boosted.push(k);
           }
         }
         setStats(restedStats);
         setStepIndex(nextIndex);
-        setChapterBreak({ completedNum, nextNum, boosted });
-        soundEngine.playChapterBell();
+        setEraBreak({
+          completedEra: card.chapter,
+          nextEra: nextCard.chapter,
+          boosted,
+        });
+        soundEngine.playStageBell();
 
         const saveObj: ActiveSave = {
-          version: 1,
+          version: 2,
+          seed,
+          profile,
+          deckIds,
           stepIndex: nextIndex,
           stats: restedStats,
+          influence: nextInfluence,
           history: nextHistory,
           keepsakes: nextKeepsakes,
           updatedAt: Date.now(),
@@ -302,9 +445,13 @@ export default function App() {
 
       setStepIndex(nextIndex);
       const saveObj: ActiveSave = {
-        version: 1,
+        version: 2,
+        seed,
+        profile,
+        deckIds,
         stepIndex: nextIndex,
         stats: nextStats,
+        influence: nextInfluence,
         history: nextHistory,
         keepsakes: nextKeepsakes,
         updatedAt: Date.now(),
@@ -312,17 +459,20 @@ export default function App() {
       saveActiveDream(saveObj);
       setSavedGame(saveObj);
     },
-    [stepIndex, stats, history, keepsakes, finishDream]
+    [deckIds, stepIndex, stats, influence, history, keepsakes, seed, profile, finishDream]
   );
 
   const handleReturnTitle = useCallback(() => {
     setJournalOpen(false);
-    soundEngine.stopLullaby();
-    if (history.length > 0 && stepIndex < TOTAL_CHOICES && !ending) {
+    if (history.length > 0 && stepIndex < deckIds.length && !ending) {
       const saveObj: ActiveSave = {
-        version: 1,
+        version: 2,
+        seed,
+        profile,
+        deckIds,
         stepIndex,
         stats,
+        influence,
         history,
         keepsakes,
         updatedAt: Date.now(),
@@ -330,16 +480,22 @@ export default function App() {
       saveActiveDream(saveObj);
       setSavedGame(saveObj);
     }
+    soundEngine.unlockAndStart('nursery');
     setScreen('TITLE');
-  }, [history, stepIndex, stats, keepsakes, ending]);
-
-  const currentCard = getCardAt(Math.min(stepIndex, TOTAL_CHOICES - 1))!;
-  const currentChapter = getChapterForYear(currentCard.year);
-  const seasonMeta = SEASON_META[currentCard.season];
+  }, [history, stepIndex, deckIds, seed, profile, stats, influence, keepsakes, ending]);
 
   const handlePreviewDelta = useCallback((d: StatDelta | null) => {
     setPreviewDelta(d);
   }, []);
+
+  const currentCard = resolveDeckCard(
+    deckIds,
+    Math.min(stepIndex, Math.max(0, deckIds.length - 1))
+  );
+  const currentEra = currentCard ? getEraForYear(currentCard.year) : CHAPTERS[0];
+  const seasonMeta = currentCard
+    ? SEASON_META[currentCard.season]
+    : SEASON_META.Spring;
 
   return (
     <>
@@ -357,28 +513,28 @@ export default function App() {
 
       {screen === 'PROLOGUE' && (
         <PrologueView
-          onComplete={() => {
-            soundEngine.unlock();
-            setScreen('PLAYING');
+          onUnlockAudio={() => {
+            if (!muted) soundEngine.unlockAndStart('nursery');
           }}
+          onComplete={handlePrologueComplete}
         />
       )}
 
-      {(screen === 'PLAYING' || screen === 'CHAPTER_BREAK') && (
-        <div className="relative flex min-h-screen w-full flex-col overflow-hidden bg-[#efe8d8]">
-          {/* Painted Chapter Backdrop Image */}
+      {(screen === 'PLAYING' || screen === 'CHAPTER_BREAK') && currentCard && (
+        <div className="relative flex min-h-screen w-full flex-col overflow-hidden bg-[#12161f]">
+          {/* Realistic 35mm photography backdrop */}
           <img
-            key={currentChapter.image}
-            src={currentChapter.image}
-            alt={`${currentChapter.title} storybook landscape`}
+            key={currentEra.image}
+            src={currentEra.image}
+            alt={currentEra.title}
             referrerPolicy="no-referrer"
-            className="animate-ken-burns fixed inset-0 h-full w-full object-cover transition-opacity duration-700"
+            className="animate-ken-burns fixed inset-0 h-full w-full object-cover transition-opacity duration-1000"
           />
 
-          {/* Seasonal atmospheric light wash */}
+          {/* Seasonal atmospheric color grading */}
           <div
             aria-hidden="true"
-            className={`fixed inset-0 bg-gradient-to-b ${seasonMeta.wash} transition-colors duration-700`}
+            className={`fixed inset-0 bg-gradient-to-b ${seasonMeta.wash} transition-colors duration-1000`}
           />
           <div
             aria-hidden="true"
@@ -387,25 +543,24 @@ export default function App() {
           />
           <div
             aria-hidden="true"
-            className={`fixed inset-0 bg-gradient-to-t ${currentChapter.tintClass}`}
+            className={`fixed inset-0 bg-gradient-to-t ${currentEra.tintClass}`}
+          />
+          <div
+            aria-hidden="true"
+            className="animate-light-leak pointer-events-none fixed -top-20 left-1/3 h-80 w-80 rounded-full bg-amber-200/10 blur-[110px]"
+          />
+          <div
+            aria-hidden="true"
+            className="film-grain pointer-events-none fixed inset-0"
           />
 
-          <AtmosphereCanvas
-            mode={
-              seasonMeta.particle as
-                | 'petals'
-                | 'fireflies'
-                | 'leaves'
-                | 'snow'
-            }
-          />
+          <AtmosphereCanvas mode={seasonMeta.particle} />
 
           <HudBar
-            chapter={currentChapter}
+            era={currentEra}
             year={currentCard.year}
             season={currentCard.season}
-            stepIndex={stepIndex}
-            totalChoices={TOTAL_CHOICES}
+            playerName={profile.name}
             stats={stats}
             previewDelta={previewDelta}
             lastDeltas={lastDeltas}
@@ -418,25 +573,28 @@ export default function App() {
           <main className="relative z-20 flex flex-1 flex-col items-center justify-center py-6 md:py-10">
             <ChoiceCard
               card={currentCard}
+              profile={profile}
               onChoose={handleChoose}
               onPreviewDelta={handlePreviewDelta}
               lastOutcome={lastOutcome}
             />
           </main>
 
-          {screen === 'CHAPTER_BREAK' && chapterBreak && (
+          {screen === 'CHAPTER_BREAK' && eraBreak && (
             <ChapterBreakModal
-              completedChapter={CHAPTERS[chapterBreak.completedNum - 1]}
-              nextChapter={CHAPTERS[chapterBreak.nextNum - 1]}
+              completedEra={CHAPTERS[eraBreak.completedEra - 1]}
+              nextEra={CHAPTERS[eraBreak.nextEra - 1]}
+              profile={profile}
               stats={stats}
-              boostedStats={chapterBreak.boosted}
+              boostedStats={eraBreak.boosted}
               keepsakesCount={keepsakes.length}
               onContinue={() => {
-                setChapterBreak(null);
+                setEraBreak(null);
                 setScreen('PLAYING');
               }}
               onWatchSoFar={() => {
                 setMoviePreviewMode('CHAPTER_BREAK');
+                soundEngine.unlockAndStart('movie');
                 setScreen('LIFE_MOVIE');
               }}
             />
@@ -446,11 +604,14 @@ export default function App() {
             <JournalDrawer
               history={history}
               keepsakes={keepsakes}
+              influence={influence}
+              profile={profile}
               year={currentCard.year}
               onClose={() => setJournalOpen(false)}
               onWatchMovie={() => {
                 setJournalOpen(false);
                 setMoviePreviewMode('PLAYING');
+                soundEngine.unlockAndStart('movie');
                 setScreen('LIFE_MOVIE');
               }}
               onRestart={handleNewDream}
@@ -464,16 +625,28 @@ export default function App() {
         <LifeMoviePlayer
           history={history}
           keepsakes={keepsakes}
+          profile={profile}
           ending={moviePreviewMode ? null : ending}
           muted={muted}
           onToggleMute={handleToggleMute}
           onFinish={() => {
-            soundEngine.stopLullaby();
             if (moviePreviewMode === 'CHAPTER_BREAK') {
               setMoviePreviewMode(null);
+              if (currentCard) {
+                soundEngine.setMoodForSeason(
+                  currentCard.season,
+                  currentCard.chapter
+                );
+              }
               setScreen('CHAPTER_BREAK');
             } else if (moviePreviewMode === 'PLAYING') {
               setMoviePreviewMode(null);
+              if (currentCard) {
+                soundEngine.setMoodForSeason(
+                  currentCard.season,
+                  currentCard.chapter
+                );
+              }
               setScreen('PLAYING');
             } else {
               soundEngine.playWakeUp();
@@ -486,11 +659,16 @@ export default function App() {
       {screen === 'WAKE_UP' && ending && (
         <WakeUpScreen
           ending={ending}
+          profile={profile}
           finalStats={stats}
+          influence={influence}
           history={history}
           keepsakes={keepsakes}
           pastLivesCount={pastLives.length}
-          onReplayMovie={() => setScreen('LIFE_MOVIE')}
+          onReplayMovie={() => {
+            soundEngine.unlockAndStart('movie');
+            setScreen('LIFE_MOVIE');
+          }}
           onDreamAgain={handleNewDream}
           onOpenPastLives={() => setPastLivesOpen(true)}
         />

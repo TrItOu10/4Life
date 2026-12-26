@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bookmark } from 'lucide-react';
 import { STAT_META } from '../data/chapters';
-import type { ChoiceOption, LifeCard, StatDelta, StatKey } from '../types/game';
+import { personalizeText } from '../lib/personalize';
+import type {
+  ChoiceOption,
+  LifeCard,
+  PlayerProfile,
+  StatDelta,
+  StatKey,
+} from '../types/game';
 import { StoryIconBadge } from './StoryIcons';
 
 interface ChoiceCardProps {
   card: LifeCard;
+  profile: PlayerProfile;
   onChoose: (side: 'left' | 'right', option: ChoiceOption) => void;
   onPreviewDelta: (delta: StatDelta | null) => void;
   lastOutcome: { text: string; keepsake?: string; year: number; season: string } | null;
@@ -17,7 +25,7 @@ function DeltaHints({ delta }: { delta: StatDelta }) {
   const active = STAT_ORDER.filter((k) => (delta[k] ?? 0) !== 0);
   if (active.length === 0) return null;
   return (
-    <span className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#6e6258]">
+    <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium text-[#685e54]">
       {active.map((k) => {
         const up = (delta[k] ?? 0) > 0;
         return (
@@ -39,6 +47,7 @@ function DeltaHints({ delta }: { delta: StatDelta }) {
 
 export function ChoiceCard({
   card,
+  profile,
   onChoose,
   onPreviewDelta,
   lastOutcome,
@@ -50,7 +59,6 @@ export function ChoiceCard({
   const startXRef = useRef<number | null>(null);
   const lockRef = useRef(false);
 
-  // Reset card gesture state on new card
   useEffect(() => {
     setDragX(0);
     setDragging(false);
@@ -59,7 +67,7 @@ export function ChoiceCard({
     startXRef.current = null;
     lockRef.current = false;
     onPreviewDelta(null);
-  }, [card.id, onPreviewDelta]);
+  }, [card.id, card.year, card.season, onPreviewDelta]);
 
   const commitChoice = (side: 'left' | 'right') => {
     if (lockRef.current) return;
@@ -69,19 +77,26 @@ export function ChoiceCard({
     const opt = side === 'left' ? card.left : card.right;
     window.setTimeout(() => {
       onChoose(side, opt);
-    }, 170);
+    }, 210);
   };
 
-  // Keyboard shortcuts: Left/A/1, Right/D/2
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
         return;
       }
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === '1') {
         e.preventDefault();
         commitChoice('left');
-      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === '2') {
+      } else if (
+        e.key === 'ArrowRight' ||
+        e.key === 'd' ||
+        e.key === 'D' ||
+        e.key === '2'
+      ) {
         e.preventDefault();
         commitChoice('right');
       }
@@ -102,24 +117,18 @@ export function ChoiceCard({
     if (!dragging || startXRef.current === null) return;
     const dx = Math.max(-160, Math.min(160, e.clientX - startXRef.current));
     setDragX(dx);
-    if (dx < -35) {
-      onPreviewDelta(card.left.delta);
-    } else if (dx > 35) {
-      onPreviewDelta(card.right.delta);
-    } else if (!hovered) {
-      onPreviewDelta(null);
-    }
+    if (dx < -35) onPreviewDelta(card.left.delta);
+    else if (dx > 35) onPreviewDelta(card.right.delta);
+    else if (!hovered) onPreviewDelta(null);
   };
 
   const handlePointerUp = () => {
     if (!dragging) return;
     setDragging(false);
     startXRef.current = null;
-    if (dragX < -78) {
-      commitChoice('left');
-    } else if (dragX > 78) {
-      commitChoice('right');
-    } else {
+    if (dragX < -78) commitChoice('left');
+    else if (dragX > 78) commitChoice('right');
+    else {
       setDragX(0);
       onPreviewDelta(null);
     }
@@ -128,78 +137,79 @@ export function ChoiceCard({
   const swipeSide: 'left' | 'right' | null =
     leaving ?? (dragX < -35 ? 'left' : dragX > 35 ? 'right' : null);
 
+  // Subtle realistic 3D perspective glide
   const transformStyle = leaving
-    ? `translateX(${leaving === 'left' ? -140 : 140}%) rotate(${leaving === 'left' ? -12 : 12}deg)`
-    : `translateX(${dragX}px) rotate(${dragX * 0.045}deg)`;
+    ? `perspective(1200px) translate3d(${leaving === 'left' ? -115 : 115}%, 10px, 0) rotateY(${leaving === 'left' ? -14 : 14}deg)`
+    : `perspective(1200px) translate3d(${dragX}px, 0, 0) rotateY(${dragX * 0.06}deg)`;
+
+  const titleText = personalizeText(card.title, profile);
+  const promptText = personalizeText(card.prompt, profile);
+  const leftLabel = personalizeText(card.left.label, profile);
+  const rightLabel = personalizeText(card.right.label, profile);
 
   return (
-    <div className="mx-auto flex w-full max-w-[680px] flex-col items-center px-4">
-      {/* Previous choice outcome ripple */}
-      <div className="mb-3 min-h-[28px] w-full text-center">
+    <div className="mx-auto flex w-full max-w-[660px] flex-col items-center px-4">
+      {/* Gentle consequence whisper */}
+      <div className="mb-4 min-h-[32px] w-full text-center">
         {lastOutcome && (
           <p
             key={`${lastOutcome.year}-${lastOutcome.season}`}
-            className="animate-fade-in-up inline-flex flex-wrap items-center justify-center gap-2 rounded-lg bg-[#fffdf8]/90 px-3.5 py-1.5 text-xs font-medium text-[#3b322b] border border-[#241e1a]/30 sm:text-sm"
+            className="animate-fade-in-up inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/40 bg-[#111722]/60 px-4 py-1.5 text-xs font-normal text-[#f4ede0] backdrop-blur-md sm:text-sm"
           >
-            <span>{lastOutcome.text}</span>
+            <span>{personalizeText(lastOutcome.text, profile)}</span>
             {lastOutcome.keepsake && (
-              <span className="inline-flex items-center gap-1 font-semibold text-[#b45309]">
+              <span className="inline-flex items-center gap-1 font-medium text-[#f0cf8e]">
                 <Bookmark className="h-3.5 w-3.5" />
-                Saved: {lastOutcome.keepsake}
+                {lastOutcome.keepsake}
               </span>
             )}
           </p>
         )}
       </div>
 
-      {/* Main Tactile Storybook Card */}
+      {/* Main Realistic Glass-Parchment Card */}
       <div
-        key={card.id}
+        key={`${card.id}-${card.year}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className="ink-card paper-grain relative w-full select-none rounded-3xl p-6 sm:p-8 animate-card-enter touch-pan-y cursor-grab active:cursor-grabbing"
+        className="cinema-card animate-card-enter relative w-full select-none rounded-3xl p-7 sm:p-9 touch-pan-y cursor-grab active:cursor-grabbing"
         style={{
           transform: transformStyle,
           opacity: leaving ? 0 : 1,
           transition: dragging
             ? 'none'
-            : 'transform 190ms cubic-bezier(0.16, 1, 0.3, 1), opacity 170ms ease',
+            : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease',
         }}
       >
-        {/* Subtle swipe direction stamp */}
         {swipeSide && (
           <div
-            className={`pointer-events-none absolute top-5 rounded-lg border-2 border-[#241e1a] px-3 py-1 text-xs font-bold tracking-wide ${
-              swipeSide === 'left'
-                ? 'right-5 bg-[#fde8c8] text-[#241e1a]'
-                : 'left-5 bg-[#d9eef5] text-[#241e1a]'
-            }`}
+            className="pointer-events-none absolute top-6 rounded-full border border-[#1e1b18]/20 bg-white/85 px-3.5 py-1 text-xs font-medium text-[#1e1b18] shadow-sm backdrop-blur-md"
+            style={swipeSide === 'left' ? { right: 24 } : { left: 24 }}
           >
-            {swipeSide === 'left' ? card.left.label : card.right.label}
+            {swipeSide === 'left' ? leftLabel : rightLabel}
           </div>
         )}
 
-        <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-          <StoryIconBadge icon={card.icon} size={76} />
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
+          <StoryIconBadge icon={card.icon} size={60} />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-[#75685d]">
+            <p className="text-xs font-medium tracking-wide text-[#75695e]">
               Age {card.year - 1} · {card.season}
-              {card.milestone ? ' · Landmark Moment' : ''}
             </p>
-            <h2 className="font-display mt-1 text-2xl font-bold leading-tight text-[#241e1a] sm:text-3xl">
-              {card.title}
+            <h2 className="font-display mt-0.5 text-3xl font-medium leading-tight text-[#1e1b18] sm:text-4xl">
+              {titleText}
             </h2>
           </div>
         </div>
 
-        <p className="mt-5 text-base leading-relaxed text-[#3f3730] sm:text-lg">
-          {card.prompt}
+        <p className="mt-5 text-base leading-relaxed text-[#3e3731] sm:text-[17px]">
+          {promptText}
         </p>
 
-        {/* Two crisp choice buttons */}
-        <div className="mt-7 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+        {/* Refined choice buttons */}
+        <div className="mt-8 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => commitChoice('left')}
@@ -211,18 +221,18 @@ export function ChoiceCard({
               setHovered(null);
               onPreviewDelta(null);
             }}
-            className={`ink-btn flex flex-col items-start rounded-2xl px-4 py-3.5 text-left cursor-pointer ${
+            className={`cinema-btn flex flex-col items-start rounded-2xl px-4.5 py-4 text-left cursor-pointer ${
               swipeSide === 'left' || hovered === 'left'
-                ? 'bg-[#fcefd7]'
-                : 'bg-[#faf4e8]'
+                ? 'bg-white'
+                : 'bg-[#f8f4ed]/90'
             }`}
           >
-            <span className="flex w-full items-center justify-between gap-2 text-sm font-bold text-[#241e1a] sm:text-base">
-              <span className="flex items-center gap-1.5">
-                <ArrowLeft className="h-4 w-4 shrink-0 text-[#8a6840]" />
-                <span>{card.left.label}</span>
+            <span className="flex w-full items-center justify-between gap-2 text-sm font-semibold text-[#1e1b18]">
+              <span className="flex items-center gap-2">
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#7d6852]" strokeWidth={1.8} />
+                <span>{leftLabel}</span>
               </span>
-              <span className="hidden font-mono-num text-[11px] font-medium text-[#8a7d71] sm:inline">
+              <span className="hidden font-mono-num text-[10px] text-[#8a7f74] sm:inline">
                 A
               </span>
             </span>
@@ -240,18 +250,18 @@ export function ChoiceCard({
               setHovered(null);
               onPreviewDelta(null);
             }}
-            className={`ink-btn flex flex-col items-start rounded-2xl px-4 py-3.5 text-left cursor-pointer ${
+            className={`cinema-btn flex flex-col items-start rounded-2xl px-4.5 py-4 text-left cursor-pointer ${
               swipeSide === 'right' || hovered === 'right'
-                ? 'bg-[#e3f2f7]'
-                : 'bg-[#f4f8fa]'
+                ? 'bg-white'
+                : 'bg-[#f3f5f6]/90'
             }`}
           >
-            <span className="flex w-full items-center justify-between gap-2 text-sm font-bold text-[#241e1a] sm:text-base">
-              <span className="flex items-center gap-1.5">
-                <span>{card.right.label}</span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#1e7898]" />
+            <span className="flex w-full items-center justify-between gap-2 text-sm font-semibold text-[#1e1b18]">
+              <span className="flex items-center gap-2">
+                <span>{rightLabel}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#2b6b84]" strokeWidth={1.8} />
               </span>
-              <span className="hidden font-mono-num text-[11px] font-medium text-[#8a7d71] sm:inline">
+              <span className="hidden font-mono-num text-[10px] text-[#8a7f74] sm:inline">
                 D
               </span>
             </span>
@@ -259,8 +269,8 @@ export function ChoiceCard({
           </button>
         </div>
 
-        <p className="mt-4 text-center text-xs text-[#7d7065]">
-          Drag card left or right, click a choice, or use A / D or arrow keys
+        <p className="mt-5 text-center text-[11px] text-[#7c7166]">
+          Drag gently left or right, choose above, or use A / D or arrow keys
         </p>
       </div>
     </div>

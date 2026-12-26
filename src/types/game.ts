@@ -6,9 +6,24 @@ export type GameScreen =
   | 'LIFE_MOVIE'
   | 'WAKE_UP';
 
+export type GenderOption = 'female' | 'male' | 'neutral';
+
+export interface PlayerProfile {
+  gender: GenderOption;
+  name: string;
+}
+
 export type Season = 'Spring' | 'Summer' | 'Autumn' | 'Winter';
 
 export type StatKey = 'vitality' | 'joy' | 'bond' | 'spark';
+
+export type TraitKey =
+  | 'courage'
+  | 'connection'
+  | 'craft'
+  | 'wonder'
+  | 'generosity'
+  | 'resilience';
 
 export interface Stats {
   vitality: number;
@@ -17,7 +32,10 @@ export interface Stats {
   spark: number;
 }
 
+export type TraitScores = Record<TraitKey, number>;
+
 export type StatDelta = Partial<Record<StatKey, number>>;
+export type TraitDelta = Partial<Record<TraitKey, number>>;
 
 export type StoryIconType =
   | 'nursery'
@@ -44,14 +62,15 @@ export type StoryIconType =
 export interface ChoiceOption {
   label: string;
   delta: StatDelta;
+  traits?: TraitDelta;
   outcome: string;
   keepsake?: string;
 }
 
 export interface LifeCard {
   id: string;
-  chapter: number; // 1..8
-  year: number; // 1..80
+  chapter: number; // 1..8 (internal era grouping, never displayed as fixed count)
+  year: number;
   season: Season;
   icon: StoryIconType;
   title: string;
@@ -74,7 +93,7 @@ export interface ChapterMeta {
 }
 
 export interface HistoryEntry {
-  step: number; // 1..320
+  step: number;
   year: number;
   season: Season;
   chapter: number;
@@ -85,6 +104,15 @@ export interface HistoryEntry {
   keepsake?: string;
   milestone?: boolean;
   statsAfter: Stats;
+  statDelta: StatDelta;
+  traitDelta: TraitDelta;
+  impactMagnitude: number;
+}
+
+export interface InfluenceProfile {
+  statPush: Record<StatKey, number>;
+  traitScores: TraitScores;
+  totalMagnitude: number;
 }
 
 export interface EndingInfo {
@@ -96,9 +124,13 @@ export interface EndingInfo {
 }
 
 export interface ActiveSave {
-  version: 1;
-  stepIndex: number; // 0..319 (next card index to play)
+  version: 2;
+  seed: number;
+  profile: PlayerProfile;
+  deckIds: string[];
+  stepIndex: number;
   stats: Stats;
+  influence: InfluenceProfile;
   history: HistoryEntry[];
   keepsakes: string[];
   updatedAt: number;
@@ -107,13 +139,14 @@ export interface ActiveSave {
 export interface PastLife {
   id: string;
   finishedAt: number;
+  profile: PlayerProfile;
   yearsLived: number;
   seasonsLived: number;
-  chaptersCompleted: number;
   completed: boolean;
   lifeTitle: string;
   reason: string;
   finalStats: Stats;
+  dominantTrait: TraitKey;
   keepsakesCount: number;
   highlightLine: string;
 }
